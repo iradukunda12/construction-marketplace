@@ -11,3 +11,238 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+
+enum Role {
+  CUSTOMER
+  SUPPLIER
+  CONTRACTOR
+  TRANSPORTER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum QuotationStatus {
+  PENDING
+  RESPONDED
+  ACCEPTED
+  REJECTED
+}
+
+enum DeliveryStatus {
+  PENDING
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id          String @id @default(uuid())
+  firstName   String
+  lastName    String
+  email       String @unique
+  phoneNumber String? @unique
+  password    String
+  role        Role
+
+  isActive    Boolean @default(true)
+  isVerified  Boolean @default(false)
+
+  supplier    Supplier?
+  cart        Cart?
+
+  quotationRequests QuotationRequest[]
+  orders            Order[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Supplier {
+  id            String @id @default(uuid())
+
+  companyName   String
+  description   String?
+  address       String?
+  tinNumber     String?
+
+  userId        String @unique
+  user          User   @relation(fields: [userId], references: [id])
+
+  products      Product[]
+  quotations    Quotation[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("suppliers")
+}
+
+model Category {
+  id          String @id @default(uuid())
+  name        String @unique
+  description String?
+
+  products    Product[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("categories")
+}
+
+model Product {
+  id            String @id @default(uuid())
+
+  name          String
+  description   String?
+  price         Decimal @db.Decimal(12,2)
+  stockQuantity Int
+
+  categoryId    String
+  category      Category @relation(fields: [categoryId], references: [id])
+
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id])
+
+  images        ProductImage[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("products")
+}
+
+model QuotationRequest {
+  id            String @id @default(uuid())
+
+  title         String
+  description   String
+
+  requestedById String
+  requestedBy   User @relation(fields: [requestedById], references: [id])
+
+  quotations    Quotation[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("quotation_requests")
+}
+
+model Quotation {
+  id                 String @id @default(uuid())
+
+  amount             Decimal @db.Decimal(12,2)
+
+  status             QuotationStatus @default(PENDING)
+
+  quotationRequestId String
+  quotationRequest   QuotationRequest @relation(fields: [quotationRequestId], references: [id])
+
+  supplierId         String
+  supplier           Supplier @relation(fields: [supplierId], references: [id])
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("quotations")
+}
+
+model Order {
+  id          String @id @default(uuid())
+
+  totalAmount Decimal @db.Decimal(12,2)
+  status      OrderStatus @default(PENDING)
+
+  customerId  String
+  customer    User @relation(fields: [customerId], references: [id])
+
+  items       OrderItem[]
+  deliveries  Delivery[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("orders")
+}
+
+model Delivery {
+  id            String @id @default(uuid())
+
+  address       String
+
+  status        DeliveryStatus @default(PENDING)
+
+  orderId       String
+  order         Order @relation(fields: [orderId], references: [id])
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("deliveries")
+}
+model ProductImage {
+  id        String  @id @default(uuid())
+  url       String
+  productId String
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@map("product_images")
+}
+model Cart {
+  id         String      @id @default(uuid())
+  userId     String      @unique
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items      CartItem[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String  @id @default(uuid())
+  quantity  Int
+
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@map("cart_items")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  quantity  Int
+  price     Decimal @db.Decimal(12,2)
+
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@map("order_items")
+}
